@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Whack-a-Mole | Daily Fun Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: #0a0a1a;
+            color: #00ffcc;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        h1 {
+            text-shadow: 0 0 10px #00ffcc, 0 0 20px #00ffcc;
+            margin-bottom: 10px;
+        }
+        #game-container {
+            display: grid;
+            grid-template-columns: repeat(3, 120px);
+            grid-template-rows: repeat(3, 120px);
+            gap: 15px;
+            background: #111122;
+            padding: 20px;
+            border: 3px solid #00ffcc;
+            border-radius: 15px;
+            box-shadow: 0 0 30px #00ffcc;
+        }
+        .hole {
+            width: 120px;
+            height: 120px;
+            background: #1a1a2e;
+            border-radius: 50%;
+            border: 2px solid #333;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .hole:hover {
+            border-color: #00ffcc;
+        }
+        .mole, .bomb {
+            width: 80px;
+            height: 80px;
+            position: absolute;
+            bottom: -80px;
+            left: 20px;
+            border-radius: 50%;
+            transition: bottom 0.15s ease-out;
+            pointer-events: none;
+        }
+        .mole {
+            background: radial-gradient(circle, #ff00ff, #aa00aa);
+            box-shadow: 0 0 15px #ff00ff;
+        }
+        .bomb {
+            background: radial-gradient(circle, #ff3333, #aa0000);
+            box-shadow: 0 0 15px #ff3333;
+        }
+        .up {
+            bottom: 20px;
+        }
+        #score, #time, #highscore {
+            font-size: 1.5em;
+            margin: 10px;
+            text-shadow: 0 0 5px #00ffcc;
+        }
+        button {
+            background: #00ffcc;
+            color: #0a0a1a;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2em;
+            font-family: inherit;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 15px;
+            box-shadow: 0 0 15px #00ffcc;
+            transition: transform 0.1s;
+        }
+        button:hover {
+            transform: scale(1.05);
+        }
+        button:active {
+            transform: scale(0.95);
+        }
+        #message {
+            margin-top: 10px;
+            font-size: 1.3em;
+            min-height: 1.5em;
+            text-shadow: 0 0 8px #ffff00;
+        }
+    </style>
+</head>
+<body>
+    <h1>🐝 Neon Whack-a-Mole</h1>
+    <div>
+        <span id="score">Score: 0</span>
+        <span id="time">Time: 30</span>
+        <span id="highscore">High: 0</span>
+    </div>
+    <div id="game-container"></div>
+    <button id="start-btn">Start Game</button>
+    <div id="message">Click Start to play!</div>
+
+    <script>
+        const container = document.getElementById('game-container');
+        const scoreEl = document.getElementById('score');
+        const timeEl = document.getElementById('time');
+        const highEl = document.getElementById('highscore');
+        const startBtn = document.getElementById('start-btn');
+        const messageEl = document.getElementById('message');
+
+        let score = 0;
+        let timeLeft = 30;
+        let gameInterval;
+        let moleInterval;
+        let isPlaying = false;
+        let highScore = localStorage.getItem('neonWhackHigh') || 0;
+        highEl.textContent = `High: ${highScore}`;
+
+        // Create 9 holes
+        for (let i = 0; i < 9; i++) {
+            const hole = document.createElement('div');
+            hole.className = 'hole';
+            hole.dataset.index = i;
+            container.appendChild(hole);
+        }
+
+        const holes = document.querySelectorAll('.hole');
+
+        function randomHole() {
+            const idx = Math.floor(Math.random() * holes.length);
+            return holes[idx];
+        }
+
+        function popUp() {
+            if (!isPlaying) return;
+            const hole = randomHole();
+            if (hole.querySelector('.mole') || hole.querySelector('.bomb')) return;
+
+            const isBomb = Math.random() < 0.25; // 25% chance of bomb
+            const item = document.createElement('div');
+            item.className = isBomb ? 'bomb' : 'mole';
+            hole.appendChild(item);
+
+            setTimeout(() => item.classList.add('up'), 50);
+
+            const duration = 800 + Math.random() * 600; // 0.8 - 1.4s
+            setTimeout(() => {
+                item.classList.remove('up');
+                setTimeout(() => item.remove(), 200);
+            }, duration);
+        }
+
+        holes.forEach(hole => {
+            hole.addEventListener('click', () => {
+                if (!isPlaying) return;
+                const mole = hole.querySelector('.mole.up');
+                const bomb = hole.querySelector('.bomb.up');
+
+                if (mole) {
+                    score += 10;
+                    scoreEl.textContent = `Score: ${score}`;
+                    mole.remove();
+                    messageEl.textContent = '+10!';
+                    setTimeout(() => messageEl.textContent = '', 300);
+                } else if (bomb) {
+                    score = Math.max(0, score - 15);
+                    scoreEl.textContent = `Score: ${score}`;
+                    bomb.remove();
+                    messageEl.textContent = '-15! Bomb!';
+                    setTimeout(() => messageEl.textContent = '', 500);
+                }
+            });
+        });
+
+        function startGame() {
+            if (isPlaying) return;
+            score = 0;
+            timeLeft = 30;
+            isPlaying = true;
+            scoreEl.textContent = `Score: 0`;
+            timeEl.textContent = `Time: 30`;
+            messageEl.textContent = 'Whack the pink moles! Avoid red bombs!';
+            startBtn.disabled = true;
+            startBtn.textContent = 'Playing...';
+
+            moleInterval = setInterval(popUp, 700);
+
+            gameInterval = setInterval(() => {
+                timeLeft--;
+                timeEl.textContent = `Time: ${timeLeft}`;
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function endGame() {
+            isPlaying = false;
+            clearInterval(moleInterval);
+            clearInterval(gameInterval);
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('neonWhackHigh', highScore);
+                highEl.textContent = `High: ${highScore}`;
+                messageEl.textContent = `New High Score! ${score} points!`;
+            } else {
+                messageEl.textContent = `Game Over! Score: ${score}`;
+            }
+            startBtn.disabled = false;
+            startBtn.textContent = 'Play Again';
+            // Clear remaining
+            document.querySelectorAll('.mole, .bomb').forEach(el => el.remove());
+        }
+
+        startBtn.addEventListener('click', startGame);
+    </script>
+</body>
+</html>
